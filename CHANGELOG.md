@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `MgmKey::generate_for`
   - `MgmKey::get_default`
   - `impl AsRef<[u8]> for MgmKey`
+- `yubikey::piv::delete_key`
 
 ### Changed
 - MSRV is now 1.81.

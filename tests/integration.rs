@@ -235,6 +235,39 @@ fn generate_self_signed_rsa_cert() {
 
 #[test]
 #[ignore]
+fn delete_key() {
+    let mut yubikey = YUBIKEY.lock().unwrap();
+    let version = yubikey.version();
+    let default_key = MgmKey::get_default(&yubikey).unwrap();
+    let slot = SlotId::Retired(RetiredSlotId::R1);
+
+    assert!(yubikey.authenticate(&default_key).is_ok());
+    piv::generate(
+        &mut yubikey,
+        slot,
+        AlgorithmId::EccP256,
+        PinPolicy::Default,
+        TouchPolicy::Default,
+    )
+    .unwrap();
+
+    match piv::delete_key(&mut yubikey, slot) {
+        Ok(()) => {
+            assert_eq!(
+                piv::metadata(&mut yubikey, slot).unwrap_err(),
+                Error::NotFound
+            );
+            assert_eq!(
+                piv::delete_key(&mut yubikey, slot).unwrap_err(),
+                Error::NotFound
+            );
+        }
+        Err(e) => assert!((version.major, version.minor) < (5, 7) && e == Error::NotSupported),
+    }
+}
+
+#[test]
+#[ignore]
 fn generate_rsa3072() {
     let mut yubikey = YUBIKEY.lock().unwrap();
     let version = yubikey.version();

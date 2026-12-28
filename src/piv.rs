@@ -45,7 +45,7 @@
 use crate::consts::CB_OBJ_MAX;
 use crate::{
     Buffer, ObjectId,
-    apdu::{Ins, StatusWords},
+    apdu::{Apdu, Ins, StatusWords},
     certificate::{self, Certificate},
     error::{Error, Result},
     mgm::MgmAlgorithmId,
@@ -932,6 +932,53 @@ pub fn import_cv_key(
     write_key(yubikey, slot, params, pin_policy, touch_policy, algorithm)?;
 
     Ok(())
+}
+
+/// Delete the private key in a slot.
+///
+/// The slot's certificate is a separate object and is left in place.
+/// Use [`Certificate::delete`] to remove it.
+///
+/// Requires firmware 5.7 or newer.
+///
+/// [`SlotId::Attestation`] is accepted too: its factory key, once deleted,
+/// cannot be regenerated.
+///
+/// # Errors
+///
+/// - [`Error::NotSupported`] if the firmware is older than 5.7.
+/// - [`Error::KeyError`] if `slot` is a [`SlotId::Management`] slot, which
+///   holds no asymmetric key.
+/// - [`Error::AuthenticationError`] without management key authentication.
+/// - [`Error::NotFound`] if the device reports that the slot is empty.
+pub fn delete_key(yubikey: &mut YubiKey, slot: SlotId) -> Result<()> {
+    /// Destination that deletes the key instead of moving it.
+    const DELETE: u8 = 0xff;
+
+    if matches!(slot, SlotId::Management(_)) {
+        return Err(Error::KeyError);
+    }
+
+    if (yubikey.version.major, yubikey.version.minor) < (5, 7) {
+        return Err(Error::NotSupported);
+    }
+
+    let txn = yubikey.begin_transaction()?;
+    let status_words = Apdu::new(Ins::MoveKey)
+        .params(DELETE, slot.into())
+        .transmit(&txn, CB_OBJ_MAX)?
+        .status_words();
+
+    match status_words {
+        StatusWords::Success => Ok(()),
+        StatusWords::SecurityStatusError => Err(Error::AuthenticationError),
+        StatusWords::ReferenceDataNotFoundError => Err(Error::NotFound),
+        StatusWords::NotSupportedError => Err(Error::NotSupported),
+        other => {
+            error!("failed to delete key (error {:?})", other);
+            Err(Error::GenericError)
+        }
+    }
 }
 
 /// Generate an attestation certificate for a stored key.
