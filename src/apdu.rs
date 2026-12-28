@@ -224,6 +224,9 @@ pub enum Ins {
     /// Get slot metadata
     GetMetadata,
 
+    /// Move or delete a key
+    MoveKey,
+
     /// Management // Read Config
     ReadConfig,
 
@@ -258,6 +261,7 @@ impl Ins {
             Ins::Attest => 0xf9,
             Ins::GetSerial => 0xf8,
             Ins::GetMetadata => 0xf7,
+            Ins::MoveKey => 0xf6,
 
             // Management
             Ins::ReadConfig => 0x1d,
@@ -294,6 +298,7 @@ impl From<u8> for Ins {
             0xf9 => Ins::Attest,
             0xf8 => Ins::GetSerial,
             0xf7 => Ins::GetMetadata,
+            0xf6 => Ins::MoveKey,
             code => Ins::Other(code),
         }
     }
